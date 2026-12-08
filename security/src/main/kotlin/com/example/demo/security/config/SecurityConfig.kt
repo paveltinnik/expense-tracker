@@ -25,6 +25,16 @@ class SecurityConfig {
 
                     // Actuator health — для мониторинга и Docker healthcheck
                     .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                    .requestMatchers("/actuator/info").permitAll()
+
+                    // ⬇️ РАЗРЕШАЕМ SWAGGER ⬇️
+                    .requestMatchers(
+                        "/swagger-ui/**",
+                        "/swagger-ui.html",
+                        "/v1/api-docs/**",
+                        "/swagger-resources/**",
+                        "/webjars/**"
+                    ).permitAll()
 
                     // Всё остальное — требует аутентификации
                     .anyRequest().authenticated()

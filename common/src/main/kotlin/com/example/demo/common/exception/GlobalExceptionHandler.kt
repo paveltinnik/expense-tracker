@@ -87,6 +87,17 @@ class GlobalExceptionHandler {
             )
         )
 
+    @ExceptionHandler(ConflictException::class)
+    fun handleConflict(ex: ConflictException, request: HttpServletRequest) =
+        ResponseEntity.status(HttpStatus.CONFLICT).body(
+            ApiError(
+                status = 409,
+                error = "Conflict",
+                message = ex.message ?: "Conflict",
+                path = request.requestURI
+            )
+        )
+
     @ExceptionHandler(HttpMediaTypeNotSupportedException::class)
     fun handleMedia(ex: HttpMediaTypeNotSupportedException, request: HttpServletRequest) =
         ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).body(

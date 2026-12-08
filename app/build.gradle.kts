@@ -20,11 +20,12 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-flyway")
 
-    implementation("tools.jackson.module:jackson-module-kotlin")
-
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
+
+    // Swagger UI + OpenAPI 3
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
 
     testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")

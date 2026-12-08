@@ -1,10 +1,10 @@
 import org.springframework.boot.gradle.tasks.bundling.BootBuildImage
 
 plugins {
-    kotlin("jvm") version "2.3.21" apply false
-    kotlin("plugin.spring") version "2.3.21" apply false
-    kotlin("plugin.jpa") version "2.3.21" apply false
-    id("org.springframework.boot") version "4.1.2" apply false
+    kotlin("jvm") version "2.4.21" apply false
+    kotlin("plugin.spring") version "2.4.21" apply false
+    kotlin("plugin.jpa") version "2.4.21" apply false
+    id("org.springframework.boot") version "4.2.0" apply false
     id("io.spring.dependency-management") version "1.1.7"
 }
 
@@ -29,8 +29,12 @@ subprojects {
     }
 
     dependencies {
-        "implementation"(platform("org.springframework.boot:spring-boot-dependencies:4.1.2"))
+        "implementation"(platform("org.springframework.boot:spring-boot-dependencies:4.2.0"))
         "implementation"("org.jetbrains.kotlin:kotlin-reflect")
+
+        "implementation"("io.swagger.core.v3:swagger-annotations:3.0.0")
+
+        "implementation"("tools.jackson.module:jackson-module-kotlin")
 
         // Базовый тестовый стартер (JUnit 5, AssertJ, Mockito)
         "testImplementation"("org.springframework.boot:spring-boot-starter-test")
