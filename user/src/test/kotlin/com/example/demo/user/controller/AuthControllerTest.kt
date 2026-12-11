@@ -31,16 +31,18 @@ class AuthControllerTest {
     @Test
     fun `register endpoint should return 201 Created and user data`() {
         val userId = UUID.randomUUID()
+        val login = "new_user"
+        val password = "hashed_password"
         val userEntity = UserEntity(
             id = userId,
-            login = "newuser",
-            passwordHash = "hashed_password",
+            login = login,
+            passwordHash = password,
             createdAt = Instant.now()
         )
 
         `when`(userService.register(any(RegisterUserRequest::class.java))).thenReturn(userEntity)
 
-        val jsonRequest = """{"login":"newuser","password":"password123"}"""
+        val jsonRequest = """{"login":"$login","password":"$password"}"""
 
         mockMvc.perform(
             post("/api/v1/auth/register")
@@ -49,7 +51,7 @@ class AuthControllerTest {
         )
             .andExpect(status().isCreated)
             .andExpect(jsonPath("$.id").value(userId.toString()))
-            .andExpect(jsonPath("$.login").value("newuser"))
+            .andExpect(jsonPath("$.login").value(login))
     }
 
     @Test

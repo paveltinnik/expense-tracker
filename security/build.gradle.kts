@@ -13,5 +13,5 @@ dependencies {
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
-    testImplementation("org.springframework.security:spring-security-test:7.2.0")
+    testImplementation("org.springframework.boot:spring-boot-starter-security-test")
 }
