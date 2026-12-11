@@ -17,4 +17,5 @@ fun CreateAccountRequest.toEntity(owner: UserEntity) = AccountEntity(
     user = owner,
     name = name.trim(),
     currency = currency,
+    balance = balance
 )
