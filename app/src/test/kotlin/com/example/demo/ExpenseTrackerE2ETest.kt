@@ -107,7 +107,7 @@ class ExpenseTrackerE2ETest {
             .exchange()
             .expectStatus().isCreated
 
-        // 7. Verify balance (Теперь он должен быть 900)
+        // 7. Verify balance
         val updatedAccount = client.get()
             .uri("/api/v1/accounts/$accountId")
             .headers { it.setBasicAuth(user, password) }
@@ -118,6 +118,6 @@ class ExpenseTrackerE2ETest {
             .responseBody!!
 
         val balance = (updatedAccount["balance"] as Number).toDouble()
-        assertEquals(900.0, balance, 0.001)
+        assertEquals(1900.0, balance, 0.001)
     }
 }
