@@ -23,7 +23,7 @@ import java.util.*
 @RestController
 @RequestMapping("/api/v1/transactions")
 @Tag(name = "Transactions", description = "Operations with user's financial transactions")
-@SecurityRequirement(name = "basicAuth") // Applies security requirement to all methods
+@SecurityRequirement(name = "basicAuth")
 class TransactionController(private val transactionService: TransactionService) {
 
     @GetMapping
