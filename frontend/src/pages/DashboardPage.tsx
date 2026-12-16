@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
     Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement,
     ArcElement, Filler, Tooltip, Legend,
@@ -17,6 +17,8 @@ ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, ArcEleme
 
 type AnyTx = {
     id: string;
+    accountId?: string;
+    account?: { id: string; name?: string; currency?: string };
     categoryId?: string;
     category?: {
         id: string;
@@ -28,6 +30,7 @@ type AnyTx = {
     type?: string;
 };
 
+const txAccountId = (t: AnyTx) => String(t.account?.id ?? t.accountId ?? '');
 const txCategoryId = (t: AnyTx) => String(t.category?.id ?? t.categoryId ?? '');
 
 const txType = (t: AnyTx): 'INCOME' | 'EXPENSE' => {
@@ -35,7 +38,7 @@ const txType = (t: AnyTx): 'INCOME' | 'EXPENSE' => {
     return raw.toUpperCase() === 'INCOME' ? 'INCOME' : 'EXPENSE';
 };
 
-/* Дата occurence: Instant с временем → берём первые 10 символов (YYYY-MM-DD) */
+/* Дата occurrence: Instant с временем → берём первые 10 символов (YYYY-MM-DD) */
 const txDay = (t: { occurredAt: string }) => String(t.occurredAt).slice(0, 10);
 
 /* Локальный ключ дня — toISOString() уводил бы день назад в UTC+7 после 17:00 */
@@ -49,38 +52,55 @@ const useIsDark = () => {
         return () => o.disconnect();
     };
     const getSnapshot = () => document.documentElement.getAttribute('data-theme') === 'dark';
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 };
-
-import { useSyncExternalStore } from 'react';
 
 export function DashboardPage() {
     const { user } = useAuth();
     const { accounts, categories, transactions, loading, deleteTransaction } = useFinanceStore();
 
+    const [selectedAccountId, setSelectedAccountId] = useState<string>(() => accounts[0]?.id ?? '');
+
+    // If the selected account disappears (deleted) or accounts first load — reset to first.
+    useEffect(() => {
+        if (!accounts.some((a) => a.id === selectedAccountId)) {
+            setSelectedAccountId(accounts[0]?.id ?? '');
+        }
+    }, [accounts, selectedAccountId]);
+
+    const selectedAccount = useMemo(
+        () => accounts.find((a) => a.id === selectedAccountId),
+        [accounts, selectedAccountId]
+    );
+
+    const filteredTransactions = useMemo(
+        () => selectedAccountId
+            ? transactions.filter((t) => txAccountId(t) === selectedAccountId)
+            : [],
+        [transactions, selectedAccountId]
+    );
+
     const totals = useMemo(() => {
         let income = 0;
         let expense = 0;
 
-        for (const t of transactions) {
+        for (const t of filteredTransactions) {
             const amt = Math.abs(Number(t.amount) || 0);
             if (txType(t) === 'INCOME') income += amt;
             else expense += amt;
         }
 
-        const balance = accounts.reduce((s, a) => s + (Number(a.balance) || 0), 0);
+        const balance = Number(selectedAccount?.balance) || 0;
 
-        return { income, expense, balance, net: income - expense };
-    }, [accounts, transactions]);
+        return { income, expense, balance };
+    }, [filteredTransactions, selectedAccount]);
 
     const monthTx = useMemo(() => {
         const monthPrefix = localDayKey(new Date()).slice(0, 7); // 'YYYY-MM'
-        return transactions.filter((t) => txDay(t).startsWith(monthPrefix));
-    }, [transactions]);
+        return filteredTransactions.filter((t) => txDay(t).startsWith(monthPrefix));
+    }, [filteredTransactions]);
 
-
-    const recent = transactions.slice(0, 6);
+    const recent = filteredTransactions.slice(0, 6);
 
     const onDelete = async (id: string) => {
         if (!confirm('Delete this transaction?')) return;
@@ -94,39 +114,64 @@ export function DashboardPage() {
 
     return (
         <>
-            <div style={{ marginBottom: 20 }}>
-                <div style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 500 }}>
-                    {new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 18 ? 'Good afternoon' : 'Good evening'},
+            <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-end',
+                gap: 16,
+                marginBottom: 20,
+                flexWrap: 'wrap',
+            }}>
+                <div>
+                    <div style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 500 }}>
+                        {new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 18 ? 'Good afternoon' : 'Good evening'},
+                    </div>
+                    <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-.8px' }}>
+                        {displayName(user).split(/\s+/)[0]} 👋
+                    </div>
                 </div>
-                <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-.8px' }}>
-                    {displayName(user).split(/\s+/)[0]} 👋
+
+                <div className="field" style={{ marginBottom: 0, minWidth: 220 }}>
+                    <label>Account</label>
+                    <select
+                        className="input"
+                        value={selectedAccountId}
+                        onChange={(e) => setSelectedAccountId(e.target.value)}
+                        disabled={accounts.length === 0}
+                    >
+                        {accounts.length === 0 && <option value="">No accounts</option>}
+                        {accounts.map((a) => (
+                            <option key={a.id} value={a.id}>
+                                {a.name}
+                            </option>
+                        ))}
+                    </select>
                 </div>
             </div>
 
             <div className="stats-grid">
                 <StatCard
-                    label="Total Balance" value={fmtMoney(totals.balance)} tone="blue"
+                    label="Total Balance"
+                    value={fmtMoney(totals.balance, selectedAccount?.currency || 'USD')}
+                    tone="blue"
                     icon={<WalletIcon />}
-                    meta={`${accounts.length} account${accounts.length !== 1 ? 's' : ''}`}
+                    meta={selectedAccount ? selectedAccount.name : 'No account selected'}
                 />
                 <StatCard
-                    label="Income" value={fmtMoney(totals.income)} tone="green"
-                    icon={<ArrowDownIcon />} valueClass="positive"
+                    label="Income"
+                    value={fmtMoney(totals.income, selectedAccount?.currency || 'USD')}
+                    tone="green"
+                    icon={<ArrowDownIcon />}
+                    valueClass="positive"
                     meta={`${monthTx.filter((t) => txType(t) === 'INCOME').length} this month`}
                 />
                 <StatCard
                     label="Expenses"
-                    value={fmtMoney(-totals.expense || 0)}   // -$5,000.00
+                    value={fmtMoney(-totals.expense || 0, selectedAccount?.currency || 'USD')}
                     tone="red"
                     icon={<ArrowUpIcon />}
                     valueClass="negative"
                     meta={`${monthTx.filter((t) => txType(t) === 'EXPENSE').length} this month`}
-                />
-                <StatCard
-                    label="Net Savings" value={fmtMoney(totals.net)} tone="amber"
-                    icon={<TrendIcon />}
-                    valueClass={totals.net >= 0 ? 'positive' : 'negative'}
-                    meta={totals.net >= 0 ? 'You are on track 🎉' : 'Spending exceeds income'}
                 />
             </div>
 
@@ -138,7 +183,9 @@ export function DashboardPage() {
                             <div className="card-sub">Last 30 days</div>
                         </div>
                     </div>
-                    <div className="chart-wrap"><CashFlowChart transactions={transactions} categories={categories} /></div>
+                    <div className="chart-wrap">
+                        <CashFlowChart transactions={filteredTransactions} categories={categories} />
+                    </div>
                 </div>
                 <div className="card">
                     <div className="card-head">
@@ -336,13 +383,6 @@ function ArrowUpIcon() {
     return (
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" />
-        </svg>
-    );
-}
-function TrendIcon() {
-    return (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" /><polyline points="16 7 22 7 22 13" />
         </svg>
     );
 }

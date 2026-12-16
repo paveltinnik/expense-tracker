@@ -40,12 +40,15 @@ export interface CategoryInput {
 
 export interface Transaction {
     id: string;
-    categoryId: string;
-    accountId: string;
+    account: Account;
+    category: Category;
     amount: number;
-    description: string | null;
     occurredAt: string;
-    type?: CategoryType;   // ← optional: backend may or may not include it
+    description: string | null;
+    createdAt: string;
+    accountId?: string;
+    categoryId?: string;
+    type?: CategoryType;
 }
 
 export interface TransactionInput {

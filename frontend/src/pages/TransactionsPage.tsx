@@ -3,9 +3,19 @@ import { useFinanceStore } from '../store/financeStore';
 import { TransactionRow } from '../components/TransactionRow';
 import { EmptyState } from '../components/EmptyState';
 import { toast } from '../components/Toast';
-import type { CategoryType } from '../types';
+import type { CategoryType, Transaction } from '../types';
 
 type TypeFilter = 'all' | CategoryType;
+
+/** Read flat or nested — tolerant to either response shape. */
+const txType = (t: Transaction): CategoryType => {
+    const raw = String((t as any).category?.type ?? t.type ?? 'EXPENSE');
+    return raw.toUpperCase() === 'INCOME' ? 'INCOME' : 'EXPENSE';
+};
+const txAccountId = (t: Transaction): string =>
+    String((t as any).account?.id ?? t.accountId ?? '');
+const txCategoryId = (t: Transaction): string =>
+    String((t as any).category?.id ?? t.categoryId ?? '');
 
 export function TransactionsPage() {
     const { accounts, categories, transactions, deleteTransaction } = useFinanceStore();
@@ -17,11 +27,11 @@ export function TransactionsPage() {
 
     const filtered = useMemo(() => {
         return transactions.filter((t) => {
-            if (typeFilter !== 'all' && t.type !== typeFilter) return false;
-            if (accountFilter !== 'all' && t.accountId !== accountFilter) return false;
-            if (categoryFilter !== 'all' && t.categoryId !== categoryFilter) return false;
+            if (typeFilter !== 'all' && txType(t) !== typeFilter) return false;
+            if (accountFilter !== 'all' && txAccountId(t) !== accountFilter) return false;
+            if (categoryFilter !== 'all' && txCategoryId(t) !== categoryFilter) return false;
             return !(search && !(t.description || '').toLowerCase().includes(search.toLowerCase()));
-            
+
         });
     }, [transactions, typeFilter, accountFilter, categoryFilter, search]);
 

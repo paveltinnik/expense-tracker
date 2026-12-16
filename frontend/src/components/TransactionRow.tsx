@@ -8,17 +8,11 @@ interface TransactionRowProps {
     onDelete: (id: string) => void;
 }
 
-/* Категория и аккаунт приходят вложенными объектами; на случай,
-   если где-то остались плоские поля — делаем fallback */
 const getCategory = (t: any, cats: any[]) =>
     t.category ?? cats.find((c) => String(c.id) === String(t.categoryId));
 
 const getAccount = (t: any, accs: any[]) =>
     t.account ?? accs.find((a) => String(a.id) === String(t.accountId));
-
-const getType = (t: any): 'INCOME' | 'EXPENSE' =>
-    String(t.category?.type ?? t.type ?? 'EXPENSE').toUpperCase() === 'INCOME'
-        ? 'INCOME' : 'EXPENSE';
 
 export function TransactionRow({ transaction: t, onDelete }: TransactionRowProps) {
     const categories = useFinanceStore((s) => s.categories);
@@ -27,7 +21,7 @@ export function TransactionRow({ transaction: t, onDelete }: TransactionRowProps
 
     const cat = getCategory(t, categories);
     const acc = getAccount(t, accounts);
-    const isIncome = getType(t) === 'INCOME';
+    const isIncome = String((t as any).category?.type ?? t.type ?? '').toUpperCase() === 'INCOME';
 
     return (
         <div className="txn">

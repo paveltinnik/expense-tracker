@@ -8,28 +8,28 @@ import type {
 } from '../types';
 
 /**
- * The backend derives a transaction's type from its category
- * (Transaction.type = Category.type) but may not include it in the
- * response DTO. We enrich here so every component can rely on `t.type`.
+ * The backend returns transactions with nested `account` and `category` objects
+ * (TransactionResponse). The frontend reads flat `accountId`, `categoryId`, `type`
+ * throughout. Normalize here once so every consumer can use flat fields.
  */
-function enrichWithType(
-    transactions: Transaction[],
-    categories: Category[]
-): Transaction[] {
-    const catMap = new Map(categories.map((c) => [c.id, c]));
-    return transactions.map((t) => ({
-        ...t,
-        type:
-            t.type ??                                   // trust backend if present
-            (catMap.get(t.categoryId)?.type as CategoryType | undefined) ??
-            'EXPENSE',                                  // last-resort default
-    }));
+function normalizeTransaction(raw: any): Transaction {
+    const accountId = raw.account?.id ?? raw.accountId ?? '';
+    const categoryId = raw.category?.id ?? raw.categoryId ?? '';
+    const type: CategoryType =
+        (raw.category?.type ?? raw.type ?? 'EXPENSE').toString().toUpperCase() === 'INCOME'
+            ? 'INCOME'
+            : 'EXPENSE';
+
+    return {
+        ...raw,
+        accountId,
+        categoryId,
+        type,
+    } as Transaction;
 }
 
 const sortTxns = (list: Transaction[]): Transaction[] =>
-    [...list].sort((a, b) =>
-        (b.occurredAt || '').localeCompare(a.occurredAt || '')
-    );
+    [...list].sort((a, b) => (b.occurredAt || '').localeCompare(a.occurredAt || ''));
 
 interface FinanceState {
     accounts: Account[];
@@ -67,8 +67,11 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
                 categoryService.list().catch(() => [] as Category[]),
                 transactionService.list().catch(() => [] as Transaction[]),
             ]);
-            // ── enrich happens once here; every component gets correct `type` ──
-            const transactions = sortTxns(enrichWithType(rawTxns, categories));
+
+            const transactions = sortTxns(
+                (rawTxns || []).map(normalizeTransaction)
+            );
+
             set({ accounts, categories, transactions, loading: false, loaded: true });
         } catch (e) {
             set({ loading: false, loaded: true, error: (e as Error).message });
