@@ -60,19 +60,19 @@ export function DashboardPage() {
     const { accounts, categories, transactions, loading, deleteTransaction } = useFinanceStore();
 
     const totals = useMemo(() => {
-        let income = 0, expense = 0;
+        let income = 0;
+        let expense = 0;
+
         for (const t of transactions) {
-            if (txType(t) === 'INCOME') income += Number(t.amount) || 0;
-            else expense += Number(t.amount) || 0;
+            const amt = Math.abs(Number(t.amount) || 0);
+            if (txType(t) === 'INCOME') income += amt;
+            else expense += amt;
         }
-        // for (const t of transactions) {
-        //     const amt = Number(t.amount) || 0;
-        //     if (t.type === 'INCOME') income += amt;
-        //     else expense += Math.abs(amt);                   // positive magnitude
-        // }
+
         const balance = accounts.reduce((s, a) => s + (Number(a.balance) || 0), 0);
+
         return { income, expense, balance, net: income - expense };
-    }, [accounts, transactions, categories]);
+    }, [accounts, transactions]);
 
     const monthTx = useMemo(() => {
         const monthPrefix = localDayKey(new Date()).slice(0, 7); // 'YYYY-MM'
@@ -115,8 +115,11 @@ export function DashboardPage() {
                     meta={`${monthTx.filter((t) => txType(t) === 'INCOME').length} this month`}
                 />
                 <StatCard
-                    label="Expenses" value={fmtMoney(totals.expense)} tone="red"
-                    icon={<ArrowUpIcon />} valueClass="negative"
+                    label="Expenses"
+                    value={fmtMoney(-totals.expense || 0)}   // -$5,000.00
+                    tone="red"
+                    icon={<ArrowUpIcon />}
+                    valueClass="negative"
                     meta={`${monthTx.filter((t) => txType(t) === 'EXPENSE').length} this month`}
                 />
                 <StatCard
@@ -190,7 +193,10 @@ function CashFlowChart({ transactions, categories }: {
             values.push(
                 transactions
                     .filter((t) => txDay(t) === key)
-                    .reduce((s, t) => s + (txType(t) === 'INCOME' ? Number(t.amount) : -Number(t.amount)), 0)
+                    .reduce((s, t) => {
+                        const amt = Math.abs(Number(t.amount) || 0);
+                        return s + (txType(t) === 'INCOME' ? amt : -amt);
+                    }, 0)
             );
         }
         let acc = 0;
@@ -253,15 +259,29 @@ function DonutChart({ monthTx }: { monthTx: import('../types').Transaction[] }) 
 
     const { labels, values, colors, total } = useMemo(() => {
         const byCat: Record<string, number> = {};
-        monthTx.filter((t) => txType(t) === 'EXPENSE').forEach((t) => {
-            byCat[txCategoryId(t)] = (byCat[txCategoryId(t)] || 0) + Number(t.amount);
-        });
-        const entries = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 6);
+
+        monthTx
+            .filter((t) => txType(t) === 'EXPENSE')
+            .forEach((t) => {
+                const id = txCategoryId(t);
+                byCat[id] = (byCat[id] || 0) + Math.abs(Number(t.amount) || 0);
+            });
+
+        const entries = Object.entries(byCat)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 6);
+
         return {
-            labels: entries.map(([id]) => categories.find((c) => String(c.id) === id)?.name || 'Other'),
+            labels: entries.map(([id]) =>
+                categories.find((c) => String(c.id) === id)?.name || 'Other'
+            ),
             values: entries.map(([, v]) => v),
-            colors: entries.map(([id]) => categories.find((c) => String(c.id) === id)?.color || '#6366f1'),
-            total: monthTx.filter((t) => txType(t) === 'EXPENSE').reduce((s, t) => s + Number(t.amount), 0),
+            colors: entries.map(([id]) =>
+                categories.find((c) => String(c.id) === id)?.color || '#6366f1'
+            ),
+            total: monthTx
+                .filter((t) => txType(t) === 'EXPENSE')
+                .reduce((s, t) => s + Math.abs(Number(t.amount) || 0), 0),
         };
     }, [monthTx, categories]);
 

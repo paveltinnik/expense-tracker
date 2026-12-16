@@ -20,6 +20,9 @@ class CategoryEntity(
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     var type: CategoryType,
+
+    @Column(nullable = false) @Enumerated(EnumType.STRING)
+    var purpose: CategoryPurpose = CategoryPurpose.REGULAR,
 ) {
     /** Системная — видна всем, нельзя удалить/изменить. */
     val isSystem: Boolean

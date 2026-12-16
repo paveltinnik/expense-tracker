@@ -9,19 +9,34 @@ import com.example.demo.account.repository.AccountRepository
 import com.example.demo.user.repository.UserRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.math.BigDecimal
 import java.util.*
 
 @Service
 class AccountService(
     private val accountRepository: AccountRepository,
     private val userRepository: UserRepository,
+    private val openingBalanceRecorder: OpeningBalanceRecorder,
 ) {
 
     @Transactional
     fun create(userId: UUID, req: CreateAccountRequest): AccountEntity {
         val user = userRepository.findById(userId)
             .orElseThrow { NotFoundException("User $userId not found") }
-        return accountRepository.save(req.toEntity(user))
+
+        val account = accountRepository.saveAndFlush(
+            req.copy(balance = BigDecimal.ZERO).toEntity(user)
+        )
+
+        val initial = req.balance ?: BigDecimal.ZERO
+        if (initial.signum() != 0) {
+            openingBalanceRecorder.record(account.id, userId, initial)
+
+            return accountRepository.findByIdAndUserId(account.id, userId)
+                ?: error("Account ${account.id} disappeared during creation")
+        }
+
+        return account
     }
 
     @Transactional(readOnly = true)
