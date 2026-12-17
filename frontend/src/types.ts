@@ -23,6 +23,10 @@ export interface AccountInput {
     color?: string;
 }
 
+export interface UpdateAccountInput {
+    name?: string;
+}
+
 export interface Category {
     id: string;
     name: string;

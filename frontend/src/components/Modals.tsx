@@ -233,19 +233,25 @@ function AccountModal({ id, onClose }: { id: string | null; onClose: () => void 
     const existing = id ? accounts.find((a) => a.id === id) : null;
     const isEdit = !!existing;
 
-    const [name, setName] = useState(existing?.name || '');
-    const [balance, setBalance] = useState(existing ? String(existing.balance) : '0');
-    const [currency, setCurrency] = useState(existing?.currency || 'USD');
-    const [color, setColor] = useState(existing?.color || 'primary');
+    const [name, setName] = useState(existing?.name ?? '');
+    const [balance, setBalance] = useState('0');
+    const [currency, setCurrency] = useState('USD');
+    const [color, setColor] = useState(existing?.color ?? 'primary');
     const [busy, setBusy] = useState(false);
 
     const onSubmit = async (e: FormEvent) => {
         e.preventDefault();
         setBusy(true);
         try {
-            const body = { name, balance: parseFloat(balance), currency, color };
-            if (isEdit) await updateAccount(id!, body);
-            else await addAccount(body);
+            if (isEdit) {
+                await updateAccount(id!, { name });                 // ← PATCH { name }
+            } else {
+                await addAccount({
+                    name,
+                    balance: parseFloat(balance),
+                    currency,
+                });
+            }
             toast(isEdit ? 'Account updated' : 'Account created');
             onClose();
         } catch (err) {
@@ -260,50 +266,35 @@ function AccountModal({ id, onClose }: { id: string | null; onClose: () => void 
             open
             onClose={onClose}
             title={isEdit ? 'Edit account' : 'New account'}
-            subtitle="Track a wallet, card or bank account"
+            subtitle={isEdit ? 'Only the name can be changed' : 'Track a wallet, card or bank account'}
         >
             <form onSubmit={onSubmit}>
                 <div className="field">
                     <label>Account name</label>
-                    <input className="input" value={name} onChange={(e) => setName(e.target.value)}
+                    <input className="input" value={name}
+                           onChange={(e) => setName(e.target.value)}
                            placeholder="e.g. Main Checking" required />
                 </div>
-                <div className="form-row">
-                    <div className="field">
-                        <label>Balance</label>
-                        <input type="number" step="0.01" className="input"
-                               value={balance} onChange={(e) => setBalance(e.target.value)} required />
-                    </div>
-                    <div className="field">
-                        <label>Currency</label>
-                        <select className="input" value={currency} onChange={(e) => setCurrency(e.target.value)}>
-                            {['USD', 'EUR', 'GBP', 'RUB', 'JPY'].map((c) => <option key={c}>{c}</option>)}
-                        </select>
-                    </div>
-                </div>
-                <div className="field">
-                    <label>Card style</label>
-                    <div className="color-picker">
-                        {ACCOUNT_COLORS.map((c) => (
-                            <button
-                                key={c} type="button"
-                                className={`color-opt ${color === c ? 'selected' : ''}`}
-                                data-color={c}
-                                onClick={() => setColor(c)}
-                                style={{
-                                    background: {
-                                        primary: 'linear-gradient(135deg,#6366f1,#8b5cf6)',
-                                        green: 'linear-gradient(135deg,#10b981,#059669)',
-                                        orange: 'linear-gradient(135deg,#f59e0b,#ef4444)',
-                                        pink: 'linear-gradient(135deg,#ec4899,#8b5cf6)',
-                                        blue: 'linear-gradient(135deg,#3b82f6,#06b6d4)',
-                                        dark: 'linear-gradient(135deg,#1e293b,#0f172a)',
-                                    }[c],
-                                }}
-                            />
-                        ))}
-                    </div>
-                </div>
+
+                {!isEdit && (
+                    <>
+                        <div className="form-row">
+                            <div className="field">
+                                <label>Opening balance</label>
+                                <input type="number" step="0.01" className="input"
+                                       value={balance} onChange={(e) => setBalance(e.target.value)} required />
+                            </div>
+                            <div className="field">
+                                <label>Currency</label>
+                                <select className="input" value={currency}
+                                        onChange={(e) => setCurrency(e.target.value)}>
+                                    {['USD', 'EUR', 'GBP', 'RUB', 'JPY'].map((c) => <option key={c}>{c}</option>)}
+                                </select>
+                            </div>
+                        </div>
+                    </>
+                )}
+
                 <div className="modal-actions">
                     <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
                     <button type="submit" className="btn btn-primary" disabled={busy}>

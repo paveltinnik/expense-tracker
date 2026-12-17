@@ -1,17 +1,18 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import {useEffect, useMemo, useState, useSyncExternalStore} from 'react';
 import {
     Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement,
     ArcElement, Filler, Tooltip, Legend,
     type ScriptableContext, type TooltipItem
 } from 'chart.js';
-import { Line, Doughnut } from 'react-chartjs-2';
-import { useFinanceStore } from '../store/financeStore';
-import { useAuth } from '../context/AuthContext';
-import { StatCard } from '../components/StatCard';
-import { TransactionRow } from '../components/TransactionRow';
-import { EmptyState } from '../components/EmptyState';
-import { toast } from '../components/Toast';
-import { fmtMoney, fmtShortDate, displayName } from '../lib/format';
+import {Line, Doughnut} from 'react-chartjs-2';
+import {useFinanceStore} from '../store/financeStore';
+import {useAuth} from '../context/AuthContext';
+import {StatCard} from '../components/StatCard';
+import {TransactionRow} from '../components/TransactionRow';
+import {EmptyState} from '../components/EmptyState';
+import {toast} from '../components/Toast';
+import {fmtMoney, fmtShortDate, displayName} from '../lib/format';
+import {categoryColor} from '../lib/colors';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Filler, Tooltip, Legend);
 
@@ -48,7 +49,7 @@ const localDayKey = (d: Date) =>
 const useIsDark = () => {
     const subscribe = (cb: () => void) => {
         const o = new MutationObserver(cb);
-        o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+        o.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
         return () => o.disconnect();
     };
     const getSnapshot = () => document.documentElement.getAttribute('data-theme') === 'dark';
@@ -56,8 +57,8 @@ const useIsDark = () => {
 };
 
 export function DashboardPage() {
-    const { user } = useAuth();
-    const { accounts, categories, transactions, loading, deleteTransaction } = useFinanceStore();
+    const {user} = useAuth();
+    const {accounts, categories, transactions, loading, deleteTransaction} = useFinanceStore();
 
     const [selectedAccountId, setSelectedAccountId] = useState<string>(() => accounts[0]?.id ?? '');
 
@@ -92,7 +93,7 @@ export function DashboardPage() {
 
         const balance = Number(selectedAccount?.balance) || 0;
 
-        return { income, expense, balance };
+        return {income, expense, balance};
     }, [filteredTransactions, selectedAccount]);
 
     const monthTx = useMemo(() => {
@@ -123,15 +124,15 @@ export function DashboardPage() {
                 flexWrap: 'wrap',
             }}>
                 <div>
-                    <div style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 500 }}>
+                    <div style={{fontSize: 13, color: 'var(--text-muted)', fontWeight: 500}}>
                         {new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 18 ? 'Good afternoon' : 'Good evening'},
                     </div>
-                    <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-.8px' }}>
+                    <div style={{fontSize: 26, fontWeight: 800, letterSpacing: '-.8px'}}>
                         {displayName(user).split(/\s+/)[0]} 👋
                     </div>
                 </div>
 
-                <div className="field" style={{ marginBottom: 0, minWidth: 220 }}>
+                <div className="field" style={{marginBottom: 0, minWidth: 220}}>
                     <label>Account</label>
                     <select
                         className="input"
@@ -154,14 +155,14 @@ export function DashboardPage() {
                     label="Total Balance"
                     value={fmtMoney(totals.balance, selectedAccount?.currency || 'USD')}
                     tone="blue"
-                    icon={<WalletIcon />}
+                    icon={<WalletIcon/>}
                     meta={selectedAccount ? selectedAccount.name : 'No account selected'}
                 />
                 <StatCard
                     label="Income"
                     value={fmtMoney(totals.income, selectedAccount?.currency || 'USD')}
                     tone="green"
-                    icon={<ArrowDownIcon />}
+                    icon={<ArrowDownIcon/>}
                     valueClass="positive"
                     meta={`${monthTx.filter((t) => txType(t) === 'INCOME').length} this month`}
                 />
@@ -169,7 +170,7 @@ export function DashboardPage() {
                     label="Expenses"
                     value={fmtMoney(-totals.expense || 0, selectedAccount?.currency || 'USD')}
                     tone="red"
-                    icon={<ArrowUpIcon />}
+                    icon={<ArrowUpIcon/>}
                     valueClass="negative"
                     meta={`${monthTx.filter((t) => txType(t) === 'EXPENSE').length} this month`}
                 />
@@ -184,7 +185,7 @@ export function DashboardPage() {
                         </div>
                     </div>
                     <div className="chart-wrap">
-                        <CashFlowChart transactions={filteredTransactions} categories={categories} />
+                        <CashFlowChart transactions={filteredTransactions} categories={categories}/>
                     </div>
                 </div>
                 <div className="card">
@@ -195,7 +196,7 @@ export function DashboardPage() {
                         </div>
                     </div>
                     <div className="donut-wrap">
-                        <DonutChart monthTx={monthTx} />
+                        <DonutChart monthTx={monthTx}/>
                     </div>
                 </div>
             </div>
@@ -207,13 +208,13 @@ export function DashboardPage() {
                         <div className="card-sub">Your latest activity</div>
                     </div>
                 </div>
-                <div className="txn-list" style={{ border: 'none' }}>
+                <div className="txn-list" style={{border: 'none'}}>
                     {loading && transactions.length === 0 ? (
-                        <EmptyState title="Loading…" subtitle="Fetching your transactions." />
+                        <EmptyState title="Loading…" subtitle="Fetching your transactions."/>
                     ) : recent.length === 0 ? (
-                        <EmptyState title="No transactions yet" subtitle="Add your first transaction to get started." />
+                        <EmptyState title="No transactions yet" subtitle="Add your first transaction to get started."/>
                     ) : (
-                        recent.map((t) => <TransactionRow key={t.id} transaction={t} onDelete={onDelete} />)
+                        recent.map((t) => <TransactionRow key={t.id} transaction={t} onDelete={onDelete}/>)
                     )}
                 </div>
             </div>
@@ -221,7 +222,7 @@ export function DashboardPage() {
     );
 }
 
-function CashFlowChart({ transactions, categories }: {
+function CashFlowChart({transactions, categories}: {
     transactions: import('../types').Transaction[];
     categories: { id: string; type: string }[];
 }) {
@@ -248,7 +249,7 @@ function CashFlowChart({ transactions, categories }: {
         }
         let acc = 0;
         const running = values.map((v) => (acc += v));
-        return { labels, running };
+        return {labels, running};
     }, [transactions, categories]);
 
     const gridColor = isDark ? 'rgba(148,163,184,.12)' : 'rgba(100,116,139,.12)';
@@ -262,7 +263,7 @@ function CashFlowChart({ transactions, categories }: {
                     data: data.running,
                     borderColor: '#6366f1',
                     backgroundColor: (ctx: ScriptableContext<'line'>) => {
-                        const { chartArea, ctx: c } = ctx.chart;
+                        const {chartArea, ctx: c} = ctx.chart;
                         if (!chartArea) return 'transparent';
                         const g = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
                         g.addColorStop(0, 'rgba(99,102,241,.28)');
@@ -276,7 +277,7 @@ function CashFlowChart({ transactions, categories }: {
             options={{
                 responsive: true, maintainAspectRatio: false,
                 plugins: {
-                    legend: { display: false },
+                    legend: {display: false},
                     tooltip: {
                         backgroundColor: isDark ? '#131a2e' : '#0b1220',
                         padding: 10, cornerRadius: 8, displayColors: false,
@@ -286,11 +287,11 @@ function CashFlowChart({ transactions, categories }: {
                     },
                 },
                 scales: {
-                    x: { grid: { display: false }, ticks: { color: textColor, font: { size: 10 }, maxTicksLimit: 6 } },
+                    x: {grid: {display: false}, ticks: {color: textColor, font: {size: 10}, maxTicksLimit: 6}},
                     y: {
-                        grid: { color: gridColor }, border: { display: false },
+                        grid: {color: gridColor}, border: {display: false},
                         ticks: {
-                            color: textColor, font: { size: 10 },
+                            color: textColor, font: {size: 10},
                             callback: (v: string | number) => fmtMoney(Number(v)).replace(/\.00$/, ''),
                         },
                     },
@@ -300,11 +301,11 @@ function CashFlowChart({ transactions, categories }: {
     );
 }
 
-function DonutChart({ monthTx }: { monthTx: import('../types').Transaction[] }) {
+function DonutChart({monthTx}: { monthTx: import('../types').Transaction[] }) {
     const categories = useFinanceStore((s) => s.categories);
     const isDark = useIsDark();
 
-    const { labels, values, colors, total } = useMemo(() => {
+    const {labels, values, colors, total} = useMemo(() => {
         const byCat: Record<string, number> = {};
 
         monthTx
@@ -323,9 +324,10 @@ function DonutChart({ monthTx }: { monthTx: import('../types').Transaction[] }) 
                 categories.find((c) => String(c.id) === id)?.name || 'Other'
             ),
             values: entries.map(([, v]) => v),
-            colors: entries.map(([id]) =>
-                categories.find((c) => String(c.id) === id)?.color || '#6366f1'
-            ),
+            colors: entries.map(([id]) => {
+                const cat = categories.find((c) => String(c.id) === id);
+                return (cat as any)?.color || categoryColor(id);
+            }),
             total: monthTx
                 .filter((t) => txType(t) === 'EXPENSE')
                 .reduce((s, t) => s + Math.abs(Number(t.amount) || 0), 0),
@@ -333,24 +335,29 @@ function DonutChart({ monthTx }: { monthTx: import('../types').Transaction[] }) 
     }, [monthTx, categories]);
 
     if (values.length === 0) {
-        return <EmptyState title="No spending yet" subtitle="Your donut chart will appear here." />;
+        return <EmptyState title="No spending yet" subtitle="Your donut chart will appear here."/>;
     }
 
     return (
-        <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+        <div style={{position: 'relative', width: '100%', height: '100%'}}>
             <Doughnut
                 data={{
                     labels,
-                    datasets: [{ data: values, backgroundColor: colors, borderWidth: 0, spacing: 2, borderRadius: 6 }],
+                    datasets: [{data: values, backgroundColor: colors, borderWidth: 0, spacing: 2, borderRadius: 6}],
                 }}
                 options={{
                     responsive: true, maintainAspectRatio: false, cutout: '72%',
                     plugins: {
-                        legend: { display: false },
+                        legend: {display: false},
                         tooltip: {
                             backgroundColor: isDark ? '#131a2e' : '#0b1220',
                             padding: 10, cornerRadius: 8,
-                            callbacks: { label: (c: { label?: string; parsed: number }) => `${c.label}: ${fmtMoney(c.parsed)}` },
+                            callbacks: {
+                                label: (c: {
+                                    label?: string;
+                                    parsed: number
+                                }) => `${c.label}: ${fmtMoney(c.parsed)}`
+                            },
                         },
                     },
                 }}
@@ -367,22 +374,30 @@ function DonutChart({ monthTx }: { monthTx: import('../types').Transaction[] }) 
 
 function WalletIcon() {
     return (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <rect x="2" y="5" width="20" height="14" rx="3" /><path d="M2 10h20" />
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+             strokeLinecap="round">
+            <rect x="2" y="5" width="20" height="14" rx="3"/>
+            <path d="M2 10h20"/>
         </svg>
     );
 }
+
 function ArrowDownIcon() {
     return (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <line x1="12" y1="5" x2="12" y2="19" /><polyline points="19 12 12 19 5 12" />
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+             strokeLinecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <polyline points="19 12 12 19 5 12"/>
         </svg>
     );
 }
+
 function ArrowUpIcon() {
     return (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" />
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+             strokeLinecap="round">
+            <line x1="12" y1="19" x2="12" y2="5"/>
+            <polyline points="5 12 12 5 19 12"/>
         </svg>
     );
 }

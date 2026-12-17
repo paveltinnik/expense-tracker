@@ -2,6 +2,7 @@ import { useFinanceStore } from '../store/financeStore';
 import { useModalStore } from '../store/modalStore';
 import { toast } from '../components/Toast';
 import type { Category } from '../types';
+import {categoryColor, categoryIcon} from '../lib/colors';
 
 export function CategoriesPage() {
     const { categories, deleteCategory } = useFinanceStore();
@@ -22,8 +23,9 @@ export function CategoriesPage() {
 
     const catCard = (c: Category) => (
         <div key={c.id} className="category-card">
-            <div className="category-emoji" style={{ background: (c.color || '#6366f1') + '22' }}>
-                {c.icon || '📁'}
+            <div className="category-emoji" style={{ background: ((c as any).color || categoryColor(c.id)) + '22' }}>
+                {/*{c.icon || '📁'}*/}
+                {c?.icon || categoryIcon(c?.id || '', c?.name)}
             </div>
             <div className="category-info">
                 <div className="category-name">{c.name}</div>
