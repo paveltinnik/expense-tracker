@@ -11,6 +11,7 @@ import org.springframework.web.HttpMediaTypeNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 
 @RestControllerAdvice
 class GlobalExceptionHandler {
@@ -26,6 +27,22 @@ class GlobalExceptionHandler {
                 error = "Validation Failed",
                 message = message,
                 path = request.requestURI
+            )
+        )
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException::class)
+    fun handleTypeMismatch(
+        ex: MethodArgumentTypeMismatchException,
+        request: HttpServletRequest,
+    ): ResponseEntity<ApiError> {
+        val message = "Invalid value for '${ex.name}': ${ex.value}"
+        return ResponseEntity.badRequest().body(
+            ApiError(
+                status = 400,
+                error = "Bad Request",
+                message = message,
+                path = request.requestURI,
             )
         )
     }

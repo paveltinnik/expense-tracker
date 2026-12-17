@@ -2,6 +2,7 @@ package com.example.demo.category.service
 
 import com.example.demo.category.controller.dto.category.CreateCategoryRequest
 import com.example.demo.category.entity.CategoryEntity
+import com.example.demo.category.entity.CategoryPurpose
 import com.example.demo.category.repository.CategoryRepository
 import com.example.demo.common.exception.ConflictException
 import com.example.demo.common.exception.ForbiddenException
@@ -17,8 +18,9 @@ class CategoryService(
     private val userRepository: UserRepository,
 ) {
 
+    @Transactional(readOnly = true)
     fun findAll(userId: UUID): List<CategoryEntity> =
-        categoryRepository.findAllAvailable(userId)
+        categoryRepository.findAllAvailable(userId, CategoryPurpose.REGULAR)
 
     fun getById(id: UUID, userId: UUID): CategoryEntity =
         categoryRepository.findByIdAvailable(id, userId)

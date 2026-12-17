@@ -8,11 +8,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer
 @TestConfiguration(proxyBeanMethods = false)
 class TestcontainersConfiguration {
 
-    companion object {
-        private val postgres = PostgreSQLContainer("postgres:16-alpine").apply { start() }
-    }
-
     @Bean
     @ServiceConnection
-    fun postgresContainer(): PostgreSQLContainer = postgres
+    fun postgresContainer(): PostgreSQLContainer =
+        PostgreSQLContainer("postgres:16-alpine")
 }
