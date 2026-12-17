@@ -4,9 +4,13 @@ on:
   push:
     branches: [ "master" ]
 
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
+  IMAGE_NAME: ${{ github.repository_owner }}/${{ github.event.repository.name }}
 
 jobs:
   build-and-push:
@@ -15,60 +19,96 @@ jobs:
       contents: read
       packages: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
+      - name: Lowercase image name
+        run: echo "IMAGE_NAME_LC=${IMAGE_NAME,,}" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
         with:
           java-version: '21'
           distribution: 'temurin'
           cache: 'gradle'
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x ./gradlew
+      - run: chmod +x ./gradlew
 
       - name: Run tests
         run: ./gradlew test
 
-      - name: Log in to the Container registry
-        uses: docker/login-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract metadata (tags, labels) for Docker
-        id: meta
+      - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}
           tags: |
             type=sha,prefix=,suffix=,format=short
             type=raw,value=latest
 
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v5
+      - uses: docker/build-push-action@v5
         with:
           context: .
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
   deploy:
     needs: build-and-push
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     steps:
-      - name: Deploy to VPS via SSH
+      - name: Deploy to VPS
         uses: appleboy/ssh-action@v1.0.3
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_ACTOR: ${{ github.actor }}
+          IMAGE_TAG: ${{ github.sha }}
+          IMAGE_REF: ghcr.io/${{ github.repository_owner }}/${{ github.event.repository.name }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_SSH_PORT }}
+          port: ${{ secrets.VPS_SSH_PORT || '22' }}
+          envs: GH_TOKEN,GH_ACTOR,IMAGE_TAG,IMAGE_REF
           script: |
+            set -euo pipefail
             cd /opt/expense-tracker
-            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-            docker compose pull
+
+            TAG_SHORT="${IMAGE_TAG:0:7}"
+            echo "$GH_TOKEN" | docker login ghcr.io -u "$GH_ACTOR" --password-stdin
+
+            PREV=$(cat .current_tag 2>/dev/null || true)
+            echo "$TAG_SHORT" > .current_tag
+
+            export IMAGE_REF="$IMAGE_REF"
+            export IMAGE_TAG="$TAG_SHORT"
+
+            docker compose pull app
             docker compose up -d --remove-orphans
-            docker image prune -f
+
+            # wait for app health
+            for i in $(seq 1 30); do
+              if docker compose exec -T app wget -qO- http://127.0.0.1:8080/actuator/health 2>/dev/null | grep -q UP; then
+                echo "Healthy after ${i}s"
+                exit 0
+              fi
+              sleep 1
+            done
+
+            echo "Health check failed — rolling back to ${PREV:-previous}"
+            if [ -n "$PREV" ]; then
+              echo "$PREV" > .current_tag
+              export IMAGE_TAG="$PREV"
+              docker compose up -d app
+            fi
+            exit 1

@@ -2,29 +2,62 @@ services:
   db:
     image: postgres:16-alpine
     container_name: expense-db
+    restart: unless-stopped
     env_file: .env
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    networks:
-      - expense-network
-    # Проверка, что база готова принимать подключения
+    networks: [expense-network]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 5
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
 
   app:
-    image: expense-tracker:latest
+    image: ghcr.io/${GH_OWNER}/${GH_REPO}:${IMAGE_TAG:-latest}
     container_name: expense-app
-    ports:
-      - "8080:8080"
+    restart: unless-stopped
     env_file: .env
     depends_on:
       db:
         condition: service_healthy
-    networks:
-      - expense-network
+    ports:
+      - "127.0.0.1:8080:8080"          # localhost only — host nginx proxies
+    networks: [expense-network]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  db-backup:
+    image: prodrigestivill/postgres-backup-local:16-alpine
+    container_name: expense-db-backup
+    restart: unless-stopped
+    volumes:
+      - ./backups:/backups
+    environment:
+      - POSTGRES_HOST=db
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - BACKUP_KEEP_DAYS=7
+      - BACKUP_KEEP_WEEKS=4
+      - BACKUP_KEEP_MONTHS=6
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [expense-network]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
 
 volumes:
   postgres_data:
